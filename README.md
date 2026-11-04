@@ -155,6 +155,18 @@ sudo apt install gettext
 2) Each time translations are added in po file(s), you have to compile them:
 python manage.py compilemessages
 
+Le portable reste allumé capot fermé, sur secteur (les deux sites).
+Depuis Ubuntu 26.04, l'écran de connexion (GDM) a ses propres réglages
+et suspend la machine quand la session est verrouillée. Sur batterie,
+fermer le couvercle suspend encore.
+
+```bash
+./config/install_server_mode_logind.sh
+```
+
+MaTesla a le même script. Le lancer une seconde fois ne change rien si
+les réglages sont déjà en place.
+
 To use from internet, use Tailscale Serve.
 To enable https:
 run once on the laptop:

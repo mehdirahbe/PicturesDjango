@@ -36,6 +36,9 @@ PicturesDjango/                  # dépôt git
   config/picturesdjango-gunicorn.service
   config/install_gunicorn_service.sh
   config/uninstall_gunicorn_service.sh
+  config/install_server_mode_logind.sh   # couvercle + veille GDM, une fois par machine
+  config/logind-server-mode.conf
+  config/gdm-no-suspend-ac.conf
   PicturesDjango/                # projet Django (cwd de gunicorn et de manage.py)
     manage.py
     .env                         # gitignoré, à côté de manage.py
@@ -112,6 +115,22 @@ sudo est sans mot de passe **pour cette commande seulement**. Ne pas l'élargir.
 Installation initiale de l'unité : `config/install_gunicorn_service.sh` (copie vers `/etc/systemd/system/`, `enable`, `restart`). Le README cite encore `./start_django.sh` : ce script n'est plus dans le dépôt.
 
 Un seul worker, timeout 600 s : un import, un `ResizeJpegs` ou un « Prepare for smartphone » lancé depuis le site **bloque l'unique worker** pendant toute l'opération. Le site ne répond plus aux autres requêtes jusqu'à la fin (ou jusqu'au timeout).
+
+## Couvercle et veille (une fois par machine)
+
+Le portable sert les deux sites. Sur secteur, fermer le couvercle ou verrouiller la session ne doit pas suspendre. Sur batterie, la veille au couvercle fermé reste le comportement normal.
+
+`config/install_server_mode_logind.sh` est le même installeur que `matesla/config/install_server_mode_logind.sh`. Les deux écrivent les mêmes fichiers système. Lancer le second quand le premier a déjà fait le travail ne réécrit rien, ne redémarre pas `systemd-logind`, et ne touche pas au `dconf` de GDM : il affiche que c'est déjà en place.
+
+Le script ne change pas le compte utilisateur (session déverrouillée : `lid-close-ac-action` = `nothing`, `sleep-inactive-ac-type` = `blank`). Il pose :
+
+1. logind, `/etc/systemd/logind.conf.d/server-mode.conf` : `HandleLidSwitchExternalPower=ignore`, `HandleLidSwitch=suspend`.
+2. GDM, depuis Ubuntu 26.04. Au verrouillage, le settings-daemon de GDM prend l'alimentation. Fichier `/etc/dconf/db/gdm.d/90-no-suspend-ac` : `lid-close-ac-action='nothing'`, `sleep-inactive-ac-type='nothing'`.
+3. `/etc/dconf/profile/gdm`, recopié du profil paquet avec `system-db:gdm` inséré après `user-db`, en mode `644`. Sans cette ligne, ou si le fichier n'est pas lisible par l'utilisateur `gdm`, GDM ne charge pas le fichier du point 2. `/etc/gdm3/greeter.dconf-defaults` n'est pas compilé par `generate-config`.
+
+Une ligne déjà correcte est laissée telle quelle, commentaires compris. Le profil local est refait seulement s'il lui manque `system-db:gdm` ou une directive du profil paquet (mise à jour Ubuntu). Dans ce cas seulement, le script redémarre logind ou arrête le `dconf-service` de l'utilisateur `gdm`.
+
+Sur ce portable, couvercle fermé sur secteur : pas de veille, le cron MaTesla continue.
 
 ## Réglages (`PicturesDjango/settings.py`)
 
@@ -451,5 +470,6 @@ Ne pas confondre avec l'en-tête `fuzzy` du fichier `django.po` : c'est gettext,
 - `README.md` — installation, venv, pillow-simd, `.env` (noms de variables seulement), debug toolbar, `makemessages`, Tailscale Serve. À corriger mentalement avec ce fichier pour la base et le lancement.
 - `PicturesApp/tests/README.md` — stratégie de tests et règles des champs texte.
 - `config/picturesdjango-gunicorn.service` et `scripts/backup_db.sh` — en-têtes de commentaires à jour.
+- `config/install_server_mode_logind.sh`, `config/logind-server-mode.conf`, `config/gdm-no-suspend-ac.conf` — couvercle et veille GDM. Voir « Couvercle et veille ».
 
 Ne pas créer un second document de mémoire : Grok ne charge qu'`AGENTS.md` à la racine git.
